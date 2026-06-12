@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kafka Arena - Live Scoreboard Ticker</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;800&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #0d1117;
+            --card-bg: rgba(22, 27, 34, 0.7);
+            --border-color: rgba(48, 54, 61, 0.8);
+            --text-main: #f0f6fc;
+            --text-muted: #8b949e;
+            --primary: #58a6ff;
+            --success: #3fb950;
+            --warning: #d29922;
+            --danger: #f85149;
+            --glass-shine: rgba(255, 255, 255, 0.03);
+            --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(31, 111, 235, 0.1) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(210, 153, 34, 0.05) 0px, transparent 50%);
+            color: var(--text-main);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header Styling */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 2rem;
+        }
+
+        .logo-area h1 {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 800;
+            font-size: 2.2rem;
+            background: linear-gradient(90deg, #58a6ff, #1f6feb);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -1px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo-area p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            margin-top: 0.2rem;
+        }
+
+        .system-meta {
+            display: flex;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .meta-badge {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-family: 'Space Grotesk', sans-serif;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: var(--shadow);
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--success);
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 8px var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(63, 185, 80, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(63, 185, 80, 0); }
+        }
+
+        .status-offline {
+            background-color: var(--danger) !important;
+            box-shadow: 0 0 8px var(--danger) !important;
+        }
+
+        /* Layout Grid */
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1.8fr 1.2fr;
+            gap: 2rem;
+        }
+
+        @media (max-width: 1024px) {
+            .layout-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Match Cards */
+        .matches-column h2, .panel-title {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 1.4rem;
+            margin-bottom: 1.2rem;
+            color: var(--text-main);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .matches-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .match-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            backdrop-filter: blur(12px);
+            box-shadow: var(--shadow);
+        }
+
+        .match-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.1), transparent);
+        }
+
+        .match-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--primary);
+            box-shadow: 0 12px 40px rgba(88, 166, 255, 0.1);
+        }
+
+        .match-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sport-badge {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--primary);
+            background: rgba(88, 166, 255, 0.1);
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            letter-spacing: 0.5px;
+        }
+
+        .status-badge {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .status-LIVE {
+            color: var(--success);
+            background: rgba(63, 185, 80, 0.1);
+        }
+
+        .status-HALFTIME {
+            color: var(--warning);
+            background: rgba(210, 153, 34, 0.1);
+        }
+
+        .status-FULLTIME {
+            color: var(--text-muted);
+            background: rgba(139, 148, 158, 0.1);
+        }
+
+        .status-SCHEDULED {
+            color: var(--primary);
+            background: rgba(88, 166, 255, 0.1);
+        }
+
+        .match-body {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            align-items: center;
+            padding: 0.5rem 0;
+        }
+
+        .team-display {
+            font-size: 1.2rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .team-home {
+            text-align: right;
+            padding-right: 1.5rem;
+        }
+
+        .team-away {
+            text-align: left;
+            padding-left: 1.5rem;
+        }
+
+        .score-board {
+            font-family: 'Space Grotesk', sans-serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.2rem 1.2rem;
+            border-radius: 12px;
+            letter-spacing: 2px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-width: 100px;
+        }
+
+        .score-flash {
+            animation: flash 0.8s ease-in-out;
+        }
+
+        @keyframes flash {
+            0% { background-color: rgba(63, 185, 80, 0.5); transform: scale(1.1); }
+            100% { background-color: rgba(0, 0, 0, 0.3); transform: scale(1); }
+        }
+
+        .match-footer {
+            border-top: 1px solid rgba(48, 54, 61, 0.4);
+            padding-top: 0.8rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .match-footer svg {
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .event-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Sidebar Panels */
+        .sidebar-column {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .sidebar-panel {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            backdrop-filter: blur(12px);
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Alerts Timeline */
+        .alerts-list {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 0.5rem;
+        }
+
+        /* Custom Scrollbar for Alerts */
+        .alerts-list::-webkit-scrollbar {
+            width: 6px;
+        }
+        .alerts-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .alerts-list::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .alert-item {
+            background: rgba(0,0,0,0.2);
+            border-left: 3px solid var(--primary);
+            padding: 0.8rem 1rem;
+            border-radius: 0 10px 10px 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .alert-item.GOAL {
+            border-left-color: var(--success);
+            background: rgba(63, 185, 80, 0.05);
+        }
+
+        .alert-item.RED_CARD {
+            border-left-color: var(--danger);
+            background: rgba(248, 81, 73, 0.05);
+        }
+
+        .alert-item.FULLTIME {
+            border-left-color: var(--text-muted);
+            background: rgba(139, 148, 158, 0.05);
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(20px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .alert-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .alert-time {
+            color: var(--text-muted);
+        }
+
+        .alert-type {
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+
+        .alert-message {
+            font-size: 0.9rem;
+            color: var(--text-main);
+            font-weight: 500;
+        }
+
+        /* Lag Panel */
+        .lag-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .topic-lag-section h3 {
+            font-size: 0.95rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--text-muted);
+            margin-bottom: 0.8rem;
+            font-family: 'Space Grotesk', sans-serif;
+            border-bottom: 1px solid rgba(48, 54, 61, 0.4);
+            padding-bottom: 0.3rem;
+        }
+
+        .partition-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.6rem;
+            font-size: 0.9rem;
+        }
+
+        .partition-label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--text-main);
+        }
+
+        .partition-badge {
+            background: var(--border-color);
+            padding: 0.1rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .lag-bar-wrapper {
+            flex-grow: 1;
+            margin: 0 1.2rem;
+            background: rgba(0, 0, 0, 0.3);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .lag-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--primary), var(--success));
+            width: 0%;
+            border-radius: 4px;
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .lag-bar.warning {
+            background: linear-gradient(90deg, var(--warning), #f0883e);
+        }
+
+        .lag-bar.danger {
+            background: linear-gradient(90deg, var(--danger), #ff1f1f);
+        }
+
+        .lag-val {
+            font-family: 'Space Grotesk', sans-serif;
+            font-weight: 700;
+            min-width: 30px;
+            text-align: right;
+        }
+
+        .lag-val.has-lag {
+            color: var(--warning);
+            animation: blink 1.5s infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0.6; }
+        }
+
+        .no-data {
+            color: var(--text-muted);
+            text-align: center;
+            padding: 2rem 0;
+            font-style: italic;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Dashboard Header -->
+        <header>
+            <div class="logo-area">
+                <h1>
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                        <polyline points="2 17 12 22 22 17"></polyline>
+                        <polyline points="2 12 12 17 22 12"></polyline>
+                    </svg>
+                    KAFKA SCOREBOARD
+                </h1>
+                <p>Real-Time Distributed Event Streaming Sports Ticker</p>
+            </div>
+            <div class="system-meta">
+                <div class="meta-badge">
+                    <span id="conn-dot" class="pulse-dot"></span>
+                    <span id="conn-status">API Connected</span>
+                </div>
+                <div class="meta-badge">
+                    <span>Group ID:</span>
+                    <strong style="color: var(--primary);">scoreboard-service</strong>
+                </div>
+                <div class="meta-badge">
+                    <span>Total Lag:</span>
+                    <strong id="total-lag-badge">0</strong>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <div class="layout-grid">
+            <!-- Left Panel: Matches list -->
+            <div class="matches-column">
+                <h2>
+                    <span>Active Match Streams</span>
+                    <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: normal;">Updates every 1.5s</span>
+                </h2>
+                <div class="matches-list" id="matches-container">
+                    <!-- Match Cards pre-populated via JS -->
+                </div>
+            </div>
+
+            <!-- Right Panel: Alerts & Lag metrics -->
+            <div class="sidebar-column">
+                <!-- Live Alerts Panel -->
+                <div class="sidebar-panel">
+                    <h2 class="panel-title">
+                        <span>Milestone Alerts Feed</span>
+                        <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: normal;">Topic: match-alerts</span>
+                    </h2>
+                    <div class="alerts-list" id="alerts-container">
+                        <div class="no-data">Waiting for milestone events...</div>
+                    </div>
+                </div>
+
+                <!-- Kafka Lag Monitor Panel -->
+                <div class="sidebar-panel">
+                    <h2 class="panel-title">
+                        <span>Consumer Partition Lag</span>
+                        <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: normal;">Topic Lags</span>
+                    </h2>
+                    <div class="lag-container">
+                        <div class="topic-lag-section">
+                            <h3>match-events (5 Partitions)</h3>
+                            <div id="lag-events-container">
+                                <!-- Partition rows populated via JS -->
+                            </div>
+                        </div>
+                        <div class="topic-lag-section">
+                            <h3>match-alerts (1 Partition)</h3>
+                            <div id="lag-alerts-container">
+                                <!-- Partition rows populated via JS -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UI Logic Script -->
+    <script>
+        // Track match scores to flash updates
+        const scoreCache = {};
+
+        // Helper to format ISO strings
+        function formatTime(isoStr) {
+            if (!isoStr) return "";
+            try {
+                const date = new Date(isoStr);
+                return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            } catch(e) {
+                return isoStr;
+            }
+        }
+
+        // Poll API for matches state
+        async function fetchScores() {
+            try {
+                const response = await fetch('/scores');
+                if (!response.ok) throw new Error('API unreachable');
+                
+                const scores = await response.json();
+                renderScores(scores);
+                setOnline(true);
+            } catch (error) {
+                console.error('Error fetching scores:', error);
+                setOnline(false);
+            }
+        }
+
+        // Poll API for milestone alerts
+        async function fetchAlerts() {
+            try {
+                const response = await fetch('/alerts');
+                if (!response.ok) throw new Error('API unreachable');
+                
+                const alerts = await response.json();
+                renderAlerts(alerts);
+            } catch (error) {
+                console.error('Error fetching alerts:', error);
+            }
+        }
+
+        // Poll API for consumer group partition lags
+        async function fetchLag() {
+            try {
+                const response = await fetch('/lag');
+                if (!response.ok) throw new Error('API unreachable');
+                
+                const lag = await response.json();
+                renderLag(lag);
+            } catch (error) {
+                console.error('Error fetching consumer lag:', error);
+            }
+        }
+
+        function setOnline(online) {
+            const dot = document.getElementById('conn-dot');
+            const txt = document.getElementById('conn-status');
+            if (online) {
+                dot.classList.remove('status-offline');
+                txt.textContent = 'API Connected';
+            } else {
+                dot.classList.add('status-offline');
+                txt.textContent = 'API Offline';
+            }
+        }
+
+        function renderScores(scores) {
+            const container = document.getElementById('matches-container');
+            let html = '';
+
+            for (const [matchId, match] of Object.entries(scores)) {
+                const homeTeam = match.teams[0];
+                const awayTeam = match.teams[1];
+                const scoreText = `${match.score[0]} - ${match.score[1]}`;
+                
+                // Check if score changed to flash UI card
+                const cacheKey = `${matchId}_score`;
+                const isNewScore = scoreCache[cacheKey] !== undefined && scoreCache[cacheKey] !== scoreText;
+                scoreCache[cacheKey] = scoreText;
+                
+                const flashClass = isNewScore ? 'score-flash' : '';
+                
+                html += `
+                <div class="match-card" id="card-${matchId}">
+                    <div class="match-header">
+                        <span class="sport-badge">${match.sport || 'Football'}</span>
+                        <span class="status-badge status-${match.status}">
+                            ${match.status === 'LIVE' ? '<span class="pulse-dot"></span>' : ''}
+                            ${match.status}
+                        </span>
+                    </div>
+                    <div class="match-body">
+                        <div class="team-display team-home">${homeTeam}</div>
+                        <div class="score-board ${flashClass}">${match.score[0]} : ${match.score[1]}</div>
+                        <div class="team-display team-away">${awayTeam}</div>
+                    </div>
+                    <div class="match-footer">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                        <span class="event-text" title="${match.last_event}">${match.last_event}</span>
+                    </div>
+                </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        function renderAlerts(alerts) {
+            const container = document.getElementById('alerts-container');
+            if (alerts.length === 0) {
+                container.innerHTML = '<div class="no-data">Waiting for milestone events...</div>';
+                return;
+            }
+
+            let html = '';
+            alerts.forEach(alert => {
+                const eventType = alert.eventType;
+                const timestamp = formatTime(alert.timestamp);
+                const message = alert.data.message || `${alert.eventType} registered.`;
+                
+                html += `
+                <div class="alert-item ${eventType}">
+                    <div class="alert-meta">
+                        <span class="alert-type">${eventType}</span>
+                        <span class="alert-time">${timestamp}</span>
+                    </div>
+                    <div class="alert-message">${message}</div>
+                </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderLag(lagData) {
+            let totalLag = 0;
+            
+            // Render match-events lag (5 partitions)
+            const eventsContainer = document.getElementById('lag-events-container');
+            let eventsHtml = '';
+            const eventsLags = lagData['match-events'] || {};
+            
+            for (let i = 0; i < 5; i++) {
+                const lagVal = eventsLags[String(i)] !== undefined ? eventsLags[String(i)] : 0;
+                totalLag += lagVal;
+                
+                // Color scaling
+                let stateClass = '';
+                let widthPct = Math.min(100, (lagVal / 10) * 100);
+                if (lagVal > 5) {
+                    stateClass = 'danger';
+                } else if (lagVal > 2) {
+                    stateClass = 'warning';
+                }
+                
+                eventsHtml += `
+                <div class="partition-row">
+                    <div class="partition-label">
+                        <span class="partition-badge">P${i}</span>
+                    </div>
+                    <div class="lag-bar-wrapper">
+                        <div class="lag-bar ${stateClass}" style="width: ${widthPct}%"></div>
+                    </div>
+                    <div class="lag-val ${lagVal > 0 ? 'has-lag' : ''}">${lagVal}</div>
+                </div>
+                `;
+            }
+            eventsContainer.innerHTML = eventsHtml;
+
+            // Render match-alerts lag (1 partition)
+            const alertsContainer = document.getElementById('lag-alerts-container');
+            let alertsHtml = '';
+            const alertsLags = lagData['match-alerts'] || {};
+            const alertLagVal = alertsLags['0'] !== undefined ? alertsLags['0'] : 0;
+            totalLag += alertLagVal;
+            
+            let alertStateClass = '';
+            let alertWidthPct = Math.min(100, (alertLagVal / 5) * 100);
+            if (alertLagVal > 3) {
+                alertStateClass = 'danger';
+            } else if (alertLagVal > 1) {
+                alertStateClass = 'warning';
+            }
+
+            alertsHtml += `
+            <div class="partition-row">
+                <div class="partition-label">
+                    <span class="partition-badge">P0</span>
+                </div>
+                <div class="lag-bar-wrapper">
+                    <div class="lag-bar ${alertStateClass}" style="width: ${alertWidthPct}%"></div>
+                </div>
+                <div class="lag-val ${alertLagVal > 0 ? 'has-lag' : ''}">${alertLagVal}</div>
+            </div>
+            `;
+            alertsContainer.innerHTML = alertsHtml;
+
+            // Update header badge
+            const badge = document.getElementById('total-lag-badge');
+            badge.textContent = totalLag;
+            if (totalLag > 10) {
+                badge.style.color = 'var(--danger)';
+            } else if (totalLag > 0) {
+                badge.style.color = 'var(--warning)';
+            } else {
+                badge.style.color = 'var(--success)';
+            }
+        }
+
+        // Initialize polling schedules
+        fetchScores();
+        fetchAlerts();
+        fetchLag();
+        
+        setInterval(fetchScores, 1500);
+        setInterval(fetchLag, 1500);
+        setInterval(fetchAlerts, 3000);
+    </script>
+</body>
+</html>
